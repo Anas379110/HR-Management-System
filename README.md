@@ -1,21 +1,20 @@
-# نظام إدارة الموارد البشرية المتكامل
-**Integrated HR Management System** · التصنيف: منصة تجارية
+# Integrated HR Management System
+**Integrated HR Management System** · Classification: Commercial Platform
 
-> وثيقة تعريفية بالمشروع (المواصفات والتقنيات) — لا تتضمن الكود المصدري.
 > Project overview document — source code is not included.
 
-## نبذة عن المشروع
-إدارة التوظيف من الإعلان حتى التعيين والتدريب، وملفات الموظفين والعقود والحضور والإجازات والانضباط والرواتب وتقارير الأداء وسياسات الموارد البشرية والشكاوى والفعاليات الداخلية.
+## Project summary
+Manage recruitment from advertisement to hiring and training, employee files and contracts, attendance and leave, discipline and payroll, performance reports, HR policies, complaints, and internal events.
 
-## أبرز النقاط
-- التوظيف من الإعلان حتى التعيين والتدريب
-- العقود والحضور والإجازات والانضباط وإعداد الرواتب
-- تقارير الأداء والإنتاجية والسياسات والشكاوى والفعاليات
+## Key points
+- Recruitment from advertisement to hiring and training
+- Contracts, attendance, leave, discipline, and payroll preparation
+- Performance and productivity reports, policies, complaints, and events
 
-## الدور
-مطوّر منصات أعمال: تحليل المتطلبات وبناء النظام ولوحة الإدارة وقاعدة البيانات والتقارير.
+## Role
+Business platforms developer: requirement analysis and building the system, admin panel, database, and reports.
 
-## التقنيات المستخدمة
+## Technologies used
 ASP.NET Core, Angular, SQL Server, Hangfire, Clean Architecture, Docker
 
-التفاصيل في [TECHSTACK.md](./TECHSTACK.md).
+Details in [TECHSTACK.md](./TECHSTACK.md).

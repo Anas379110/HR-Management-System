@@ -1,4 +1,4 @@
-# 🛠️ التقنيات المستخدمة — نظام إدارة الموارد البشرية المتكامل
+# 🛠️ Technologies Used — Integrated HR Management System
 
 - ASP.NET Core
 - Angular
