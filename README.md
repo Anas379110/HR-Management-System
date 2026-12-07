@@ -1,6 +1,8 @@
 # Integrated HR Management System
 Classification: Business Platform. A working web app for the core HR cycle.
 
+Live: https://hr-management-system-zk17.onrender.com/
+
 ## What it does
 - Employees with department, title, salary and an annual leave balance.
 - Leave requests (annual, unpaid, sick) with overlap detection. Approval is admin-only and checks the annual balance.
