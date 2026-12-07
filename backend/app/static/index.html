@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Integrated HR Management System</title>
+<meta property="og:title" content="Integrated HR Management System"><meta property="og:description" content="Employees, leave with balance checks, attendance, recruitment pipeline, payroll and an audit log."><meta property="og:image" content="https://raw.githubusercontent.com/Anas379110/HR-Management-System/main/backend/app/static/preview.png"><meta property="og:type" content="website">
+<style>body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1c2333}header{background:#1c4f55;color:#fff;padding:16px 24px}main{max-width:1000px;margin:auto;padding:20px}
+.p{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #e5e8ef;font-size:14px}
+input,select,button{padding:8px;font:inherit;margin:3px}button{background:#1f8a8a;color:#fff;border:0;border-radius:6px;cursor:pointer}small{color:#667}</style></head><body>
+<header><b>Integrated HR Management System</b></header><main>
+<div class="p"><b>Admin token</b> <small>(needed to approve leave, move candidates, run payroll, view audit)</small><br><input id="tok" type="password" placeholder="admin token"> <span id="msg"></span></div>
+<div class="p"><b>Employees</b><table id="emp"></table></div>
+<div class="p"><b>Leave requests</b><br><select id="le"></select><select id="lk"><option>annual</option><option>unpaid</option><option>sick</option></select><input id="ls" type="date"><input id="lz" type="date"><button onclick="rl()">Request</button><table id="lv"></table></div>
+<div class="p"><b>Attendance</b><br><select id="ae"></select><button onclick="pu('in')">Check in</button><button onclick="pu('out')">Check out</button><table id="at"></table></div>
+<div class="p"><b>Recruitment</b><table id="jb"></table></div>
+<div class="p"><b>Payroll</b><br><input id="py" type="number" value="2026" style="width:90px"><input id="pm" type="number" value="12" style="width:70px"><button onclick="pr()">Calculate</button><table id="pt"></table></div>
+<div class="p"><b>Audit log</b> <button onclick="au()">Load</button><table id="au"></table></div></main><script>
+const H=()=>({'X-Admin-Token':tok.value,'Content-Type':'application/json'});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const say=async r=>{msg.textContent=r.ok?'Done':((await r.json()).detail||('Error '+r.status));return r.ok};
+const J=u=>fetch(u).then(r=>r.json());
+async function load(){const E=await J('/api/employees');
+emp.innerHTML='<tr><th>Name</th><th>Department</th><th>Title</th><th>Annual left</th></tr>'+E.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.department)}</td><td>${esc(e.title)}</td><td>${e.annual_left} / ${e.annual_leave_days}</td></tr>`).join('');
+const o=E.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');le.innerHTML=o;ae.innerHTML=o;
+const L=await J('/api/leaves');lv.innerHTML='<tr><th>Employee</th><th>Kind</th><th>Dates</th><th>Days</th><th>Status</th><th></th></tr>'+L.map(l=>`<tr><td>${esc(l.employee)}</td><td>${l.kind}</td><td>${l.start} to ${l.end}</td><td>${l.days}</td><td>${l.status}</td><td>${l.status=='pending'?`<button onclick="dc(${l.id},'approve')">Approve</button><button onclick="dc(${l.id},'reject')">Reject</button>`:''}</td></tr>`).join('');
+const A=await J('/api/attendance');at.innerHTML='<tr><th>Employee</th><th>Day</th><th>In</th><th>Out</th></tr>'+A.map(a=>`<tr><td>${esc(a.employee)}</td><td>${a.day}</td><td>${a.check_in.slice(11,19)}</td><td>${(a.check_out||'').slice(11,19)}</td></tr>`).join('');
+const B=await J('/api/jobs');jb.innerHTML='<tr><th>Job</th><th>Candidates (stage)</th></tr>'+B.map(j=>`<tr><td>${esc(j.title)}<br><small>${esc(j.department)} / ${j.status}</small></td><td>${j.candidates.map(c=>`${esc(c.name)} <b>${c.stage}</b> <button onclick="nx(${c.id},'${c.stage}')">Next stage</button>`).join('<br>')}</td></tr>`).join('')}
+async function rl(){if(await say(await fetch('/api/leaves',{method:'POST',headers:H(),body:JSON.stringify({employee_id:+le.value,kind:lk.value,start:ls.value,end:lz.value})})))load();else load()}
+async function dc(i,a){await say(await fetch(`/api/leaves/${i}/${a}`,{method:'POST',headers:H()}));load()}
+async function pu(a){await say(await fetch(`/api/attendance/${ae.value}/${a}`,{method:'POST',headers:H()}));load()}
+async function nx(i,s){const S=['applied','screening','interview','offer','hired'];await say(await fetch(`/api/candidates/${i}/stage`,{method:'POST',headers:H(),body:JSON.stringify({stage:S[S.indexOf(s)+1]||'hired'})}));load()}
+async function pr(){const r=await fetch(`/api/payroll/${py.value}/${pm.value}`,{headers:H()});if(!r.ok){pt.innerHTML='<tr><td>admin token required</td></tr>';return}const d=await r.json();
+pt.innerHTML='<tr><th>Employee</th><th>Base</th><th>Unpaid days</th><th>Deduction</th><th>Net</th></tr>'+d.rows.map(x=>`<tr><td>${esc(x.employee)}</td><td>${x.base}</td><td>${x.unpaid_days}</td><td>${x.deduction}</td><td>${x.net}</td></tr>`).join('')}
+async function au(){const r=await fetch('/api/audit',{headers:H()});if(!r.ok){document.getElementById('au').innerHTML='<tr><td>admin token required</td></tr>';return}
+document.getElementById('au').innerHTML=(await r.json()).map(x=>`<tr><td>${x.at.slice(0,19)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')}
+load();</script></body></html>
