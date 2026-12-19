@@ -2,32 +2,64 @@
 <title>Integrated HR Management System</title>
 <meta property="og:title" content="Integrated HR Management System"><meta property="og:description" content="Employees, leave with balance checks, attendance, recruitment pipeline, payroll and an audit log."><meta property="og:image" content="https://raw.githubusercontent.com/Anas379110/HR-Management-System/main/backend/app/static/preview.png"><meta property="og:type" content="website">
 <style>body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1c2333}header{background:#1c4f55;color:#fff;padding:16px 24px}main{max-width:1000px;margin:auto;padding:20px}
-.p{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #e5e8ef;font-size:14px}
-input,select,button{padding:8px;font:inherit;margin:3px}button{background:#1f8a8a;color:#fff;border:0;border-radius:6px;cursor:pointer}small{color:#667}</style></head><body>
-<header><b>Integrated HR Management System</b></header><main>
-<div class="p"><b>Admin token</b> <small>(needed to approve leave, move candidates, run payroll, view audit)</small><br><input id="tok" type="password" placeholder="admin token"> <span id="msg"></span></div>
-<div class="p"><b>Employees</b><table id="emp"></table></div>
-<div class="p"><b>Leave requests</b><br><select id="le"></select><select id="lk"><option>annual</option><option>unpaid</option><option>sick</option></select><input id="ls" type="date"><input id="lz" type="date"><button onclick="rl()">Request</button><table id="lv"></table></div>
-<div class="p"><b>Attendance</b><br><select id="ae"></select><button onclick="pu('in')">Check in</button><button onclick="pu('out')">Check out</button><table id="at"></table></div>
-<div class="p"><b>Recruitment</b><table id="jb"></table></div>
-<div class="p"><b>Payroll</b><br><input id="py" type="number" value="2026" style="width:90px"><input id="pm" type="number" value="12" style="width:70px"><button onclick="pr()">Calculate</button><table id="pt"></table></div>
-<div class="p"><b>Audit log</b> <button onclick="au()">Load</button><table id="au"></table></div></main><script>
-const H=()=>({'X-Admin-Token':tok.value,'Content-Type':'application/json'});
+.p{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px}table{width:100%;border-collapse:collapse}td,th{text-align:start;padding:6px;border-bottom:1px solid #e5e8ef;font-size:14px}
+input,select,button{padding:8px;font:inherit;margin:3px}button{background:#1f8a8a;color:#fff;border:0;border-radius:6px;cursor:pointer}small{color:#52616d}header{display:flex;justify-content:space-between;gap:12px;align-items:center}button{background:#1c6266}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b04b21;outline-offset:2px}.p{overflow-x:auto}.p h2{font-size:1.1rem;margin:0 0 8px}.status{display:block;margin-top:8px}input{max-width:95%}#unlock-form label{display:block;margin-bottom:4px}@media(max-width:480px){#tok{box-sizing:border-box;width:100%;max-width:100%;margin-inline:0}main{padding:16px}}</style></head><body>
+<header><b data-copy="title">Integrated HR Management System</b><button id="language" type="button">العربية</button></header><main>
+<section class="p" aria-labelledby="access-title"><h2 id="access-title" data-copy="access">Staff access</h2><form id="unlock-form">
+<label for="tok" data-copy="token">Admin token</label><input id="tok" type="password" autocomplete="off" dir="ltr" required>
+<button type="submit" data-copy="unlock">Unlock</button><button type="button" id="lock" data-copy="lock" hidden>Lock dashboard</button></form>
+<span id="msg" class="status" role="status" aria-live="polite"></span></section><div id="records" hidden>
+<section class="p"><h2 data-copy="employees">Employees</h2><table id="emp"></table></section>
+<section class="p"><h2 data-copy="leaves">Leave requests</h2><select id="le" data-label="employee"></select><select id="lk" data-label="kind"><option value="annual" data-copy="annual">Annual</option><option value="unpaid" data-copy="unpaid">Unpaid</option><option value="sick" data-copy="sick">Sick</option></select><input id="ls" type="date" data-label="from"><input id="lz" type="date" data-label="to"><button onclick="rl()" data-copy="request">Request</button><table id="lv"></table></section>
+<section class="p"><h2 data-copy="attendance">Attendance</h2><select id="ae" data-label="employee"></select><button onclick="pu('in')" data-copy="checkIn">Check in</button><button onclick="pu('out')" data-copy="checkOut">Check out</button><table id="at"></table></section>
+<section class="p"><h2 data-copy="recruitment">Recruitment</h2><table id="jb"></table></section>
+<section class="p"><h2 data-copy="payroll">Payroll</h2><input id="py" type="number" data-label="year" value="2026" style="width:90px"><input id="pm" type="number" data-label="month" value="12" style="width:70px"><button onclick="pr()" data-copy="calculate">Calculate</button><table id="pt"></table></section>
+<section class="p"><h2 data-copy="audit">Audit log</h2><button onclick="au()" data-copy="load">Load</button><table id="auditRows"></table></section></div></main><script>
+const id=x=>document.getElementById(x);
+const [tok,msg,records,lock,emp,le,lk,ls,lz,lv,ae,at,jb,py,pm,pt,auditRows]=['tok','msg','records','lock','emp','le','lk','ls','lz','lv','ae','at','jb','py','pm','pt','auditRows'].map(id);
+const copy={en:{title:'Integrated HR Management System',access:'Staff access',token:'Admin token',unlock:'Unlock',lock:'Lock dashboard',employees:'Employees',leaves:'Leave requests',attendance:'Attendance',recruitment:'Recruitment',payroll:'Payroll',audit:'Audit log',locked:'Enter the admin token to view HR records.',loading:'Checking access…',ready:'HR records loaded.',unauthorized:'The admin token was not accepted.',unavailable:'HR records could not be loaded.',employee:'Employee',name:'Name',department:'Department',role:'Title',balance:'Annual leave balance',kind:'Kind',annual:'Annual',unpaid:'Unpaid',sick:'Sick',dates:'Dates',days:'Days',status:'Status',actions:'Actions',day:'Day',from:'Start date',to:'End date',request:'Request',checkIn:'Check in',checkOut:'Check out',job:'Job',candidates:'Candidates and stages',year:'Year',month:'Month',calculate:'Calculate',load:'Load',base:'Base pay',unpaidDays:'Unpaid days',deduction:'Deduction',net:'Net pay',done:'Done',failed:'The operation could not be completed.',approve:'Approve',reject:'Reject',next:'Next stage',pending:'Pending',approved:'Approved',rejected:'Rejected',open:'Open',closed:'Closed',applied:'Applied',screening:'Screening',interview:'Interview',offer:'Offer',hired:'Hired'},
+ar:{title:'نظام إدارة الموارد البشرية',access:'دخول فريق الموارد البشرية',token:'رمز وصول المسؤول',unlock:'فتح لوحة العمل',lock:'قفل لوحة العمل',employees:'الموظفون',leaves:'طلبات الإجازة',attendance:'الحضور',recruitment:'التوظيف',payroll:'الرواتب',audit:'سجل التدقيق',locked:'أدخل رمز وصول المسؤول لعرض سجلات الموارد البشرية.',loading:'جار التحقق من صلاحية الوصول…',ready:'تم تحميل سجلات الموارد البشرية.',unauthorized:'لم يُقبل رمز الوصول.',unavailable:'تعذر تحميل سجلات الموارد البشرية.',employee:'الموظف',name:'الاسم',department:'القسم',role:'المسمى الوظيفي',balance:'رصيد الإجازة السنوية',kind:'النوع',annual:'سنوية',unpaid:'دون أجر',sick:'مرضية',dates:'التواريخ',days:'الأيام',status:'الحالة',actions:'الإجراءات',day:'اليوم',from:'تاريخ البداية',to:'تاريخ النهاية',request:'إرسال الطلب',checkIn:'تسجيل الدخول',checkOut:'تسجيل الخروج',job:'الوظيفة',candidates:'المرشحون والمراحل',year:'السنة',month:'الشهر',calculate:'احسب',load:'اعرض السجل',base:'الراتب الأساسي',unpaidDays:'أيام دون أجر',deduction:'الخصم',net:'الصافي',done:'تم',failed:'تعذر إكمال العملية.',approve:'موافقة',reject:'رفض',next:'المرحلة التالية',pending:'قيد المراجعة',approved:'مقبولة',rejected:'مرفوضة',open:'مفتوحة',closed:'مغلقة',applied:'قُدّم الطلب',screening:'الفرز',interview:'المقابلة',offer:'العرض',hired:'التعيين'}};
+let lang='en',activeToken='',generation=0,status='locked';
+const T=k=>copy[lang][k]??k;
+function tell(k){status=k;msg.textContent=T(k);}
+function translate(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=T('title');document.querySelectorAll('[data-copy]').forEach(el=>el.textContent=T(el.dataset.copy));document.querySelectorAll('[data-label]').forEach(el=>el.setAttribute('aria-label',T(el.dataset.label)));id('language').textContent=lang==='ar'?'English':'العربية';id('language').lang=lang==='ar'?'en':'ar';tell(status);}
+function clearRecords(){records.hidden=true;lock.hidden=true;for(const el of [emp,le,lv,ae,at,jb,pt,auditRows])el.replaceChildren();}
+function lockDashboard(k='locked'){generation++;activeToken='';tok.value='';clearRecords();tell(k);}
+const H=(token=activeToken)=>({'X-Admin-Token':token,'Content-Type':'application/json'});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const say=async r=>{msg.textContent=r.ok?'Done':((await r.json()).detail||('Error '+r.status));return r.ok};
-const J=u=>fetch(u).then(r=>r.json());
-async function load(){const E=await J('/api/employees');
-emp.innerHTML='<tr><th>Name</th><th>Department</th><th>Title</th><th>Annual left</th></tr>'+E.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.department)}</td><td>${esc(e.title)}</td><td>${e.annual_left} / ${e.annual_leave_days}</td></tr>`).join('');
+const J=async(u,token)=>{const r=await fetch(u,{headers:H(token),cache:'no-store'});if(!r.ok)throw r.status;return r.json();};
+const stages=['applied','screening','interview','offer','hired'];
+const headings=(...keys)=>'<tr>'+keys.map(k=>`<th scope="col">${T(k)}</th>`).join('')+'</tr>';
+async function load(){
+ const token=activeToken;if(!token)return;
+ const current=++generation;clearRecords();tell('loading');
+ try{
+ const [E,L,A,B]=await Promise.all(['/api/employees','/api/leaves','/api/attendance','/api/jobs'].map(path=>J(path,token)));
+ if(current!==generation)return;
+emp.innerHTML=headings('name','department','role','balance')+E.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.department)}</td><td>${esc(e.title)}</td><td><bdi>${e.annual_left} / ${e.annual_leave_days}</bdi></td></tr>`).join('');
 const o=E.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');le.innerHTML=o;ae.innerHTML=o;
-const L=await J('/api/leaves');lv.innerHTML='<tr><th>Employee</th><th>Kind</th><th>Dates</th><th>Days</th><th>Status</th><th></th></tr>'+L.map(l=>`<tr><td>${esc(l.employee)}</td><td>${l.kind}</td><td>${l.start} to ${l.end}</td><td>${l.days}</td><td>${l.status}</td><td>${l.status=='pending'?`<button onclick="dc(${l.id},'approve')">Approve</button><button onclick="dc(${l.id},'reject')">Reject</button>`:''}</td></tr>`).join('');
-const A=await J('/api/attendance');at.innerHTML='<tr><th>Employee</th><th>Day</th><th>In</th><th>Out</th></tr>'+A.map(a=>`<tr><td>${esc(a.employee)}</td><td>${a.day}</td><td>${a.check_in.slice(11,19)}</td><td>${(a.check_out||'').slice(11,19)}</td></tr>`).join('');
-const B=await J('/api/jobs');jb.innerHTML='<tr><th>Job</th><th>Candidates (stage)</th></tr>'+B.map(j=>`<tr><td>${esc(j.title)}<br><small>${esc(j.department)} / ${j.status}</small></td><td>${j.candidates.map(c=>`${esc(c.name)} <b>${c.stage}</b> <button onclick="nx(${c.id},'${c.stage}')">Next stage</button>`).join('<br>')}</td></tr>`).join('')}
-async function rl(){if(await say(await fetch('/api/leaves',{method:'POST',headers:H(),body:JSON.stringify({employee_id:+le.value,kind:lk.value,start:ls.value,end:lz.value})})))load();else load()}
-async function dc(i,a){await say(await fetch(`/api/leaves/${i}/${a}`,{method:'POST',headers:H()}));load()}
-async function pu(a){await say(await fetch(`/api/attendance/${ae.value}/${a}`,{method:'POST',headers:H()}));load()}
-async function nx(i,s){const S=['applied','screening','interview','offer','hired'];await say(await fetch(`/api/candidates/${i}/stage`,{method:'POST',headers:H(),body:JSON.stringify({stage:S[S.indexOf(s)+1]||'hired'})}));load()}
-async function pr(){const r=await fetch(`/api/payroll/${py.value}/${pm.value}`,{headers:H()});if(!r.ok){pt.innerHTML='<tr><td>admin token required</td></tr>';return}const d=await r.json();
-pt.innerHTML='<tr><th>Employee</th><th>Base</th><th>Unpaid days</th><th>Deduction</th><th>Net</th></tr>'+d.rows.map(x=>`<tr><td>${esc(x.employee)}</td><td>${x.base}</td><td>${x.unpaid_days}</td><td>${x.deduction}</td><td>${x.net}</td></tr>`).join('')}
-async function au(){const r=await fetch('/api/audit',{headers:H()});if(!r.ok){document.getElementById('au').innerHTML='<tr><td>admin token required</td></tr>';return}
-document.getElementById('au').innerHTML=(await r.json()).map(x=>`<tr><td>${x.at.slice(0,19)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')}
-load();</script></body></html>
+lv.innerHTML=headings('employee','kind','dates','days','status','actions')+L.map(l=>`<tr><td>${esc(l.employee)}</td><td>${esc(T(l.kind))}</td><td><bdi>${l.start} / ${l.end}</bdi></td><td>${l.days}</td><td>${esc(T(l.status))}</td><td>${l.status=='pending'?`<button onclick="dc(${l.id},'approve')">${T('approve')}</button><button onclick="dc(${l.id},'reject')">${T('reject')}</button>`:''}</td></tr>`).join('');
+at.innerHTML=headings('employee','day','checkIn','checkOut')+A.map(a=>`<tr><td>${esc(a.employee)}</td><td>${a.day}</td><td>${a.check_in.slice(11,19)}</td><td>${(a.check_out||'').slice(11,19)}</td></tr>`).join('');
+jb.innerHTML=headings('job','candidates')+B.map(j=>`<tr><td>${esc(j.title)}<br><small>${esc(j.department)} / ${esc(T(j.status))}</small></td><td>${j.candidates.map(c=>`${esc(c.name)} <b>${esc(T(c.stage))}</b> <button onclick="nx(${c.id},${stages.indexOf(c.stage)})">${T('next')}</button>`).join('<br>')}</td></tr>`).join('');
+ records.hidden=false;lock.hidden=false;tell('ready');
+ }catch(code){if(current===generation)lockDashboard(code===401?'unauthorized':'unavailable');}
+}
+async function mutation(path,body){
+ const token=activeToken,current=generation;if(!token)return;
+ try{const r=await fetch(path,{method:'POST',headers:H(token),body:body===undefined?undefined:JSON.stringify(body)});
+ if(current!==generation)return;if(r.status===401){lockDashboard('unauthorized');return;}
+ if(r.ok)await load();else tell('failed');
+ }catch{if(current===generation)tell('failed');}
+}
+function rl(){return mutation('/api/leaves',{employee_id:+le.value,kind:lk.value,start:ls.value,end:lz.value});}
+function dc(i,a){return mutation(`/api/leaves/${i}/${a}`);}
+function pu(a){return mutation(`/api/attendance/${ae.value}/${a}`);}
+function nx(i,step){const stage=stages[step+1];if(step>=0&&stage)return mutation(`/api/candidates/${i}/stage`,{stage});}
+async function readPanel(path,render){const token=activeToken,current=generation;if(!token)return;try{const data=await J(path,token);if(current===generation)render(data);}catch(code){if(current!==generation)return;if(code===401)lockDashboard('unauthorized');else tell('failed');}}
+function pr(){return readPanel(`/api/payroll/${py.value}/${pm.value}`,d=>{pt.innerHTML=headings('employee','base','unpaidDays','deduction','net')+d.rows.map(x=>`<tr><td>${esc(x.employee)}</td><td>${x.base}</td><td>${x.unpaid_days}</td><td>${x.deduction}</td><td>${x.net}</td></tr>`).join('');});}
+function au(){return readPanel('/api/audit',rows=>{auditRows.innerHTML=rows.map(x=>`<tr><td>${x.at.slice(0,19)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('');});}
+id('unlock-form').addEventListener('submit',e=>{e.preventDefault();activeToken=tok.value;tok.value='';load();});
+lock.addEventListener('click',()=>{lockDashboard();tok.focus();});
+id('language').addEventListener('click',()=>{lang=lang==='en'?'ar':'en';translate();if(activeToken)load();});
+window.addEventListener('pagehide',()=>lockDashboard());
+translate();</script></body></html>

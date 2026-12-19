@@ -1,16 +1,17 @@
 import calendar
 import os
+from hmac import compare_digest
 from datetime import date, datetime
 from typing import Literal
 from fastapi import FastAPI, Header, HTTPException, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from .db import engine, Session, Base
+from sqlalchemy.exc import SQLAlchemyError
+from .db import Session
 from .models import Employee, Leave, Attendance, Job, Candidate, AuditLog
 
-Base.metadata.create_all(engine)
 app = FastAPI(title="Integrated HR Management System")
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
@@ -25,9 +26,21 @@ def db():
         s.close()
 
 
+def admin_token_valid(token: str) -> bool:
+    return bool(ADMIN_TOKEN) and compare_digest(token.encode("utf-8"), ADMIN_TOKEN.encode("utf-8"))
+
+
 def need_admin(x_admin_token: str = Header(default="")):
-    if not ADMIN_TOKEN or x_admin_token != ADMIN_TOKEN:
+    if not admin_token_valid(x_admin_token):
         raise HTTPException(401, "admin token required")
+
+
+@app.middleware("http")
+async def prevent_api_caching(request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/health" or request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def audit(s, action, detail):
@@ -75,10 +88,14 @@ class StageIn(BaseModel):
 
 @app.get("/health")
 def health(s=Depends(db)):
-    return {"status": "ok", "employees": len(s.scalars(select(Employee.id)).all())}
+    try:
+        s.execute(select(Employee.id).limit(0))
+    except SQLAlchemyError:
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ok"}
 
 
-@app.get("/api/employees")
+@app.get("/api/employees", dependencies=[Depends(need_admin)])
 def employees(s=Depends(db)):
     return [emp_out(s, e) for e in s.scalars(select(Employee).order_by(Employee.id))]
 
@@ -92,13 +109,13 @@ def add_employee(b: EmployeeIn, s=Depends(db)):
     return emp_out(s, e)
 
 
-@app.get("/api/leaves")
+@app.get("/api/leaves", dependencies=[Depends(need_admin)])
 def leaves(s=Depends(db)):
     return [{"id": l.id, "employee": l.employee.name, "kind": l.kind, "start": str(l.start), "end": str(l.end),
              "days": l.days, "status": l.status} for l in s.scalars(select(Leave).order_by(Leave.id.desc()))]
 
 
-@app.post("/api/leaves")
+@app.post("/api/leaves", dependencies=[Depends(need_admin)])
 def request_leave(b: LeaveIn, s=Depends(db)):
     e = s.get(Employee, b.employee_id)
     if not e:
@@ -134,7 +151,7 @@ def decide(lid: int, action: Literal["approve", "reject"], s=Depends(db)):
     return {"id": l.id, "status": l.status}
 
 
-@app.post("/api/attendance/{emp_id}/{action}")
+@app.post("/api/attendance/{emp_id}/{action}", dependencies=[Depends(need_admin)])
 def punch(emp_id: int, action: Literal["in", "out"], s=Depends(db)):
     e = s.get(Employee, emp_id)
     if not e:
@@ -157,7 +174,7 @@ def punch(emp_id: int, action: Literal["in", "out"], s=Depends(db)):
     return {"employee": e.name, "action": action, "at": now.isoformat()}
 
 
-@app.get("/api/attendance")
+@app.get("/api/attendance", dependencies=[Depends(need_admin)])
 def attendance(s=Depends(db)):
     return [{"employee": s.get(Employee, a.employee_id).name, "day": str(a.day), "check_in": a.check_in.isoformat(),
              "check_out": a.check_out.isoformat() if a.check_out else None}
@@ -165,10 +182,11 @@ def attendance(s=Depends(db)):
 
 
 @app.get("/api/jobs")
-def jobs(s=Depends(db)):
+def jobs(x_admin_token: str = Header(default=""), s=Depends(db)):
+    include_candidates = admin_token_valid(x_admin_token)
     out = []
     for j in s.scalars(select(Job).order_by(Job.id)):
-        cs = s.scalars(select(Candidate).where(Candidate.job_id == j.id)).all()
+        cs = s.scalars(select(Candidate).where(Candidate.job_id == j.id)).all() if include_candidates else []
         out.append({"id": j.id, "title": j.title, "department": j.department, "status": j.status,
                     "candidates": [{"id": c.id, "name": c.name, "stage": c.stage} for c in cs]})
     return out
